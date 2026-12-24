@@ -174,12 +174,28 @@
   }
   @keyframes flicker { to { transform: translateX(-50%) scale(1.06, .94); opacity: .85; } }
 
-  /* ---------- Carta (sticky) ---------- */
-  .letter-scene { height: 380vh; }
-  .letter-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: grid; place-items: center; overflow: hidden; }
+  /* ---------- Carta (se abre con un toque) ---------- */
+  .letter-scene { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8vh 0 12vh; }
+  .env-stage { display: flex; flex-direction: column; align-items: center; transition: opacity .45s ease, transform .45s ease; }
+  .env-stage.leaving { opacity: 0; transform: translateY(50px) scale(.92); }
+  .env-hint { margin-top: 5vh; font-family: "Caveat", cursive; font-size: 1.9rem; color: var(--gold-soft); animation: nudge 1.8s ease-in-out infinite; }
+  @keyframes nudge { 50% { transform: translateY(-5px); opacity: .7; } }
+  .envelope { cursor: pointer; animation: bob 3s ease-in-out infinite; -webkit-user-select: none; user-select: none; touch-action: manipulation; outline: none; }
+  .envelope.opening { animation: none; }
+  .env-flap { transition: transform .7s cubic-bezier(.4, 0, .2, 1); }
+  .envelope.opening .env-flap { transform: rotateX(180deg); }
+  .envelope.flapped .env-flap { z-index: 1; }
+  .seal { transition: opacity .3s, transform .3s; }
+  .envelope.opening .seal { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+  .letter-wrap { display: none; flex-direction: column; align-items: center; }
+  .letter-wrap.show { display: flex; }
+  .letter-wrap .letter { animation: unfold .9s cubic-bezier(.2, .9, .3, 1.1) both; transform-origin: 50% 0; }
+  @keyframes unfold { from { opacity: 0; transform: translateY(40px) scaleY(.15) scaleX(.8); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+  .to-gift { margin-top: 6vh; display: flex; flex-direction: column; align-items: center; gap: 12px; font-family: "Caveat", cursive; font-size: 1.8rem; color: var(--gold-soft); opacity: 0; animation: rise 1s 1s forwards; }
+  .to-gift::after { content: ""; width: 14px; height: 14px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(45deg); animation: arrow 1.6s ease-in-out infinite; }
+  @keyframes arrow { 50% { transform: translateY(8px) rotate(45deg); } }
   .envelope {
-    position: absolute; width: min(520px, 86vw); aspect-ratio: 3 / 2; perspective: 1200px;
-    will-change: transform, opacity;
+    position: relative; width: min(520px, 86vw); aspect-ratio: 3 / 2; perspective: 1200px;
   }
   .env-back { position: absolute; inset: 0; background: #7c1d22; border-radius: 6px; }
   .env-pocket {
@@ -208,11 +224,10 @@
     font-family: "Caveat", cursive; font-size: 1.6rem; color: var(--gold-soft);
   }
   .letter {
-    position: absolute; z-index: 2; width: min(600px, 90vw);
+    position: relative; width: min(600px, 90vw);
     background: var(--cream); color: var(--ink); border-radius: 4px;
     padding: clamp(28px, 5vw, 56px);
     box-shadow: 0 40px 80px -20px rgba(0,0,0,.6);
-    will-change: transform, opacity;
   }
   .letter h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 2.4rem; margin-bottom: .5em; }
   .letter p { font-family: "Fraunces", serif; font-size: 1.08rem; line-height: 1.7; margin-bottom: 1em; }
@@ -317,6 +332,8 @@
   .reveal-text { display: flex; flex-direction: column; align-items: center; opacity: 0; transform: translateY(24px); transition: opacity 1s .6s, transform 1s .6s; }
   .surprise.done .reveal-text { opacity: 1; transform: none; }
   .reveal-text h2 { margin-top: 5vh; }
+  .tagline { margin-top: 1.4em; font-size: .78rem; letter-spacing: .3em; text-transform: uppercase; color: rgba(251, 244, 230, .7); }
+  .reveal-text .again { margin-top: 6vh; }
 
   .finale h2 { font-family: "Fraunces", serif; font-style: italic; font-weight: 600; font-size: clamp(3rem, 10vw, 7rem); line-height: 1; text-shadow: 0 0 50px rgba(232, 194, 122, .4); }
   .finale .from { font-family: "Caveat", cursive; font-size: 2rem; color: var(--gold-soft); margin-top: .4em; }
@@ -373,6 +390,7 @@
     .letter h3 { font-size: 2.1rem; }
     .letter p { font-size: 1rem; line-height: 1.65; }
     .letter .sign { font-size: 1.8rem; }
+    .env-hint, .to-gift { font-size: 1.6rem; text-align: center; padding: 0 24px; }
 
     .finale { min-height: 100vh; min-height: 100svh; padding: 8vh 24px calc(8vh + env(safe-area-inset-bottom)); }
     .gift-hint { font-size: 1.8rem; }
@@ -424,21 +442,24 @@
   <section class="interlude">
     <div>
       <div class="window reveal"><div class="flame"></div></div>
-      <p class="kicker reveal">Ya, ya, ponte serio un ratito</p>
       <h2 class="reveal">Ahora sí, <em>lo importante</em></h2>
     </div>
   </section>
 
   <section class="letter-scene" id="letter-scene">
-    <div class="letter-sticky">
-      <div class="letter" id="letter"></div>
-      <div class="envelope" id="envelope">
+    <div class="env-stage" id="env-stage">
+      <div class="envelope" id="envelope" role="button" tabindex="0" aria-label="Abrir carta">
         <div class="env-back"></div>
         <div class="env-pocket"></div>
         <div class="env-flap" id="flap"></div>
         <div class="seal" id="seal"></div>
         <div class="env-to" id="env-to"></div>
       </div>
+      <p class="env-hint">Toca el sobre para abrir tu carta</p>
+    </div>
+    <div class="letter-wrap" id="letter-wrap">
+      <div class="letter" id="letter"></div>
+      <p class="to-gift">Desliza hacia abajo para llegar a tu regalo</p>
     </div>
   </section>
 
@@ -479,6 +500,7 @@
       <div class="reveal-text">
         <h2>Feliz Navidad</h2>
         <p class="from" id="from"></p>
+        <p class="tagline">Escameando al escameador.</p>
         <button class="again" id="again">Verlo otra vez</button>
       </div>
     </div>
@@ -506,7 +528,7 @@ const CONFIG = {
   carta: [
     "Feliz Navidad a ti y a toda tu familia. Que estas fiestas las pasen juntos, con mucha comida, muchas risas y cero pleitos en la cena.",
     "Ya van casi ocho años desde la prepa (sí, ya estamos viejos) y sigues ahí, aguantando mis tonterías. Eso se agradece, aunque no te lo diga seguido.",
-    "Espero que sigamos siendo amigos todavía por un buen rato más, aunque ya me tengas harto. Ni modo, ya te tocó.",
+    "Espero que sigamos siendo amigos todavía por un buen rato más.",
     "Y como no podía dejarte con las manos vacías, hasta abajo te dejé un regalo. Lo escogí con mucho, mucho cariño."
   ]
 };
@@ -627,8 +649,6 @@ function skyAt(p) {
 
 const sky = $("#sky"), moon = $("#moon"), land = $("#land");
 const layers = [...document.querySelectorAll("#land svg")];
-const letterScene = $("#letter-scene"), flap = $("#flap"), envelope = $("#envelope"),
-      letter = $("#letter"), seal = $("#seal");
 let lastY = scrollY, ticking = false;
 
 function update() {
@@ -650,24 +670,25 @@ function update() {
   snowAlpha = lerp(1, .35, range(p, .4, .6));
 
 
-  // Carta
-  const r = letterScene.getBoundingClientRect();
-  const q = clamp(-r.top / (r.height - innerHeight));
-  const open = ease(range(q, .05, .3));
-  flap.style.transform = `rotateX(${open * 180}deg)`;
-  flap.style.zIndex = open > .5 ? 1 : 4;
-  seal.style.opacity = 1 - range(q, .03, .12);
-  const out = ease(range(q, .4, .7));
-  const away = ease(range(q, .32, .55));
-  envelope.style.transform = `translateY(${away * 60}vh) scale(${1 - away * .2})`;
-  envelope.style.opacity = 1 - away;
-  letter.style.zIndex = out > .55 ? 6 : 2;
-  letter.style.opacity = range(q, .4, .55);
-  const extra = Math.max(0, (letter.offsetHeight - innerHeight * .9) / 2);
-  const read = range(q, .72, .97);
-  const shift = lerp(innerHeight * .08, 0, out) + lerp(extra, -extra, read);
-  letter.style.transform = `translateY(${shift}px) scale(${lerp(.5, 1, out)})`;
 }
+/* ---------- Carta: se abre con un toque ---------- */
+const envelope = $("#envelope"), envStage = $("#env-stage"), letterWrap = $("#letter-wrap");
+function openLetter() {
+  if (envelope.classList.contains("opening")) return;
+  envelope.classList.add("opening");
+  setTimeout(() => envelope.classList.add("flapped"), 350);
+  setTimeout(() => envStage.classList.add("leaving"), 800);
+  setTimeout(() => {
+    envStage.style.display = "none";
+    letterWrap.classList.add("show");
+    const top = letterWrap.getBoundingClientRect().top + scrollY - Math.min(80, innerHeight * .08);
+    scrollTo({ top, behavior: "smooth" });
+    update();
+  }, 1250);
+}
+envelope.addEventListener("click", openLetter);
+envelope.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLetter(); } });
+
 addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
 update();
 
