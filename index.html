@@ -231,7 +231,37 @@
   }
   .letter h3 { font-family: "Caveat", cursive; font-weight: 700; font-size: 2.4rem; margin-bottom: .5em; }
   .letter p { font-family: "Fraunces", serif; font-size: 1.08rem; line-height: 1.7; margin-bottom: 1em; }
-  .letter .sign { font-family: "Caveat", cursive; font-size: 2rem; text-align: right; margin-top: 1.2em; }
+  .letter .sign { font-family: "Caveat", cursive; font-size: 2rem; text-align: right; margin: 0; }
+  .letter-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 1.4em; }
+  .letter-video {
+    position: relative; flex: 0 0 auto; width: min(220px, 48%); padding: 6px 6px 8px; background: #fff;
+    border-radius: 4px; transform: rotate(-2.5deg); cursor: pointer;
+    box-shadow: 0 10px 24px -8px rgba(43, 29, 20, .45);
+  }
+  .letter-video video { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 2px; background: #ddd; }
+  .letter-video .replay {
+    position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -26px 0 0 -22px; border-radius: 50%;
+    background: rgba(43, 29, 20, .6); display: grid; place-items: center; opacity: 0; transition: opacity .3s; pointer-events: none;
+  }
+  .letter-video .replay svg { width: 22px; height: 22px; fill: #fff; margin-left: 3px; }
+  .letter-video.paused .replay { opacity: 1; }
+
+  /* ---------- Botón de música ---------- */
+  .music-btn {
+    position: fixed; z-index: 15; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
+    display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; border-radius: 999px;
+    background: rgba(20, 12, 16, .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(232, 194, 122, .45); color: var(--gold-soft); cursor: pointer;
+    font: 500 .78rem "Inter", sans-serif; letter-spacing: .04em; transition: padding .3s, background .3s;
+  }
+  .music-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .music-btn .off { display: none; }
+  .music-btn.muted .on { display: none; }
+  .music-btn.muted .off { display: block; }
+  .music-btn.compact { padding: 0 12px; }
+  .music-btn.compact .label { display: none; }
+  .music-btn.playing .on { animation: beat .9s ease-in-out infinite; }
+  @keyframes beat { 50% { transform: scale(1.15); } }
 
   /* ---------- Final: cofre ---------- */
   .finale { min-height: 110vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10vh 6vw; overflow: hidden; }
@@ -390,7 +420,8 @@
     .letter h3 { font-size: 2.1rem; }
     .letter p { font-size: 1rem; line-height: 1.65; }
     .letter .sign { font-size: 1.8rem; }
-    .env-hint, .to-gift { font-size: 1.6rem; text-align: center; padding: 0 24px; }
+    .letter-video { width: 52%; }
+    .env-hint, .to-gift { font-size: 1.6rem; text-align: center; padding: 0 64px; }
 
     .finale { min-height: 100vh; min-height: 100svh; padding: 8vh 24px calc(8vh + env(safe-area-inset-bottom)); }
     .gift-hint { font-size: 1.8rem; }
@@ -506,6 +537,11 @@
     </div>
   </section>
   <div class="flash" id="flash"></div>
+  <button class="music-btn" id="music-btn" aria-label="Música">
+    <svg class="on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    <svg class="off" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg>
+    <span class="label">Toca para poner música</span>
+  </button>
 </main>
 
 <div class="lightbox" id="lightbox"></div>
@@ -549,7 +585,14 @@ $("#env-to").textContent = "Para " + CONFIG.nombre;
 $("#seal").textContent = CONFIG.firma.charAt(0);
 $("#from").textContent = "de parte de " + CONFIG.firma;
 $("#letter").innerHTML = `<h3>${CONFIG.apodo}:</h3>` +
-  CONFIG.carta.map(p => `<p>${p}</p>`).join("") + `<p class="sign">${CONFIG.firma}</p>`;
+  CONFIG.carta.map(p => `<p>${p}</p>`).join("") +
+  `<div class="letter-foot">
+     <figure class="letter-video" id="letter-video">
+       <video id="papitas" src="media/papitas.mp4" poster="media/papitas.jpg" playsinline webkit-playsinline preload="auto"></video>
+       <span class="replay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+     </figure>
+     <p class="sign">${CONFIG.firma}</p>
+   </div>`;
 
 const isVideo = src => /\.(mp4|webm|mov)$/i.test(src);
 
@@ -671,11 +714,69 @@ function update() {
 
 
 }
+/* ---------- Música de fondo ---------- */
+const bgm = new Audio("media/fondo.m4a");
+bgm.loop = true; bgm.preload = "auto";
+const musicBtn = $("#music-btn");
+let musicOn = true, bgmStarted = false, papitasPlaying = false;
+function setBtn() {
+  const playing = musicOn && bgmStarted && !bgm.paused;
+  musicBtn.classList.toggle("muted", !musicOn);
+  musicBtn.classList.toggle("playing", playing);
+  musicBtn.classList.toggle("compact", bgmStarted || !musicOn);
+}
+function playBgm() {
+  if (!musicOn || papitasPlaying) return;
+  bgm.play().then(setBtn).catch(setBtn);
+}
+function pauseBgm() { bgm.pause(); setBtn(); }
+function firstGesture(e) {
+  if (bgmStarted) return;
+  if (e && e.target && e.target.closest && e.target.closest("#music-btn")) return;
+  bgmStarted = true;
+  playBgm();
+}
+["touchend", "click", "keydown"].forEach(ev => addEventListener(ev, firstGesture, { capture: true, passive: true }));
+musicBtn.addEventListener("click", () => {
+  if (!bgmStarted) { bgmStarted = true; musicOn = true; playBgm(); return; }
+  musicOn = !musicOn;
+  musicOn ? playBgm() : pauseBgm();
+});
+bgm.addEventListener("play", setBtn);
+bgm.addEventListener("pause", setBtn);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) bgm.pause(); else if (bgmStarted) playBgm();
+});
+
+/* ---------- Video de la carta ---------- */
+const papitas = $("#papitas"), letterVideo = $("#letter-video");
+function playPapitas() {
+  papitasPlaying = true;
+  pauseBgm();
+  papitas.muted = false;
+  letterVideo.classList.remove("paused");
+  papitas.play().catch(() => { papitasPlaying = false; letterVideo.classList.add("paused"); playBgm(); });
+}
+function stopPapitas() {
+  papitas.pause();
+  papitasPlaying = false;
+  letterVideo.classList.add("paused");
+  playBgm();
+}
+papitas.addEventListener("ended", () => { papitas.currentTime = 0; stopPapitas(); });
+letterVideo.addEventListener("click", () => papitas.paused ? playPapitas() : stopPapitas());
+letterVideo.classList.add("paused");
+
 /* ---------- Carta: se abre con un toque ---------- */
 const envelope = $("#envelope"), envStage = $("#env-stage"), letterWrap = $("#letter-wrap");
 function openLetter() {
   if (envelope.classList.contains("opening")) return;
   envelope.classList.add("opening");
+  // Desbloquea el video dentro del toque (necesario en iPhone) y pausa el fondo
+  papitasPlaying = true;
+  pauseBgm();
+  papitas.muted = false;
+  papitas.play().then(() => { papitas.pause(); papitas.currentTime = 0; }).catch(() => {});
   setTimeout(() => envelope.classList.add("flapped"), 350);
   setTimeout(() => envStage.classList.add("leaving"), 800);
   setTimeout(() => {
@@ -684,6 +785,7 @@ function openLetter() {
     const top = letterWrap.getBoundingClientRect().top + scrollY - Math.min(80, innerHeight * .08);
     scrollTo({ top, behavior: "smooth" });
     update();
+    setTimeout(playPapitas, 700);
   }, 1250);
 }
 envelope.addEventListener("click", openLetter);
